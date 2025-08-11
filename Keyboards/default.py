@@ -5,7 +5,7 @@ def main_default():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
     btn1 = KeyboardButton("Admin panel")
     btn2 = KeyboardButton("Mavjud janrlar")
-    btn3 = KeyboardButton("Mavjud kiitoblar")
+    btn3 = KeyboardButton("Mavjud kitoblar")
     markup.add(btn1, btn2, btn3)
     return markup
 

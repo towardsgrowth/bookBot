@@ -1,72 +1,105 @@
 from telebot.types import Message, BotCommand
 from data.loader import bot, db
-from Keyboards.default import main_default, admin_panel, Admin_panel_buttons
-from database import database
+from Keyboards.default import main_default, admin_panel
 from Keyboards.inline import make_inline_buttons
 
+GENRE_BUTTONS = ["Add genre", "Update genre", "Remove genre"]
+BOOK_BUTTONS = ["Add book", "Update book", "Remove book"]
 
-bot.set_my_commands(commands=[
-    BotCommand("start", "botni ishga tushurish")
+bot.set_my_commands([
+    BotCommand("start", "Botni ishga tushurish")
 ])
 
 @bot.message_handler(commands=['start'])
-def reaction_to_start(message:Message):
-    chat_id = message.chat.id
-    full_name = message.from_user.full_name
-    bot.send_message(chat_id, f"Assalomu alaykum {full_name}! Bizning botimizdan foydalanayotganingizdan xursandmiz!!!",
-                     reply_markup=main_default())
+def reaction_to_start(message: Message):
+    bot.send_message(
+        message.chat.id,
+        f"Assalomu alaykum {message.from_user.full_name}! Botimizdan foydalanayotganingizdan xursandmiz!",
+        reply_markup=main_default()
+    )
 
 @bot.message_handler(func=lambda message: message.text == "Admin panel")
-def reaction_to_admin_panel(message:Message):
-    chat_id = message.chat.id
-    full_name = message.from_user.full_name
-    bot.send_message(chat_id, f"Yaxshi {full_name}! Siz Admin panelidan foydalanib quyidagi amallarni bajarishingiz mumkin: ", reply_markup=admin_panel())
+def show_admin_panel(message: Message):
+    bot.send_message(message.chat.id, f"Xush kelibsiz {message.from_user.full_name}! Admin paneldan foydalanishingiz mumkin:", reply_markup=admin_panel())
 
-# -------------------------------------------------------------------------------------------------------------->
-# Genre ga oid
-@bot.message_handler(func= lambda message: message.text in Admin_panel_buttons)
-def reaction_to_add_genre(message:Message):
-    genre_id = message.message_id
-    chat_id = message.chat.id
-    Added_genres = []
+@bot.message_handler(func=lambda message: message.text in GENRE_BUTTONS)
+def handle_genre_actions(message: Message):
     if message.text == "Add genre":
-     msg = bot.send_message(chat_id, "Genre nomini kiriting: ")
-     db.add_genre(msg)
-     bot.send_message(chat_id, "Muvafaqqiyatli bajarildi!", reply_markup=admin_panel())
-     Added_genres.append(db.add_genre(msg))
+        msg = bot.send_message(message.chat.id, "Genre nomini kiriting:")
+        db.add_book(msg)
+        bot.register_next_step_handler(msg, process_add_genre(message))
+
     elif message.text == "Update genre":
-        msg = bot.send_message(chat_id, "Qaysi genre nomini o'zgartirmoqchisiz: ", reply_markup=make_inline_buttons(Added_genres))
-        db.update_genre(genre_id, msg)
-        bot.send_message(chat_id, "Muvafaqqiyatli bajarildi!", reply_markup=admin_panel())
+        genres = [g[0] for g in db.get_all_genres()]
+        msg = bot.send_message(message.chat.id, "Qaysi genre nomini o'zgartirmoqchisiz:", reply_markup=make_inline_buttons(genres))
+        bot.register_next_step_handler(msg, process_update_genre_old(message))
+
     elif message.text == "Remove genre":
-        msg = bot.send_message(chat_id, "Siz qaysi genre turini o'chirib yubormoqchisiz: ", reply_markup=make_inline_buttons(Added_genres))
-        db.remove_genre(msg)
-        bot.send_message(chat_id, "Muvafaqqiyatli bajarildi!", reply_markup=admin_panel())
-# ------------------------------------------------------------->
-# Book ga oid
-@bot.message_handler(func= lambda message: message.text in Admin_panel_buttons)
-def reaction_to_book(message:Message):
-    genre_id = message.message_id
-    chat_id = message.chat.id
-    Added_books = []
+        genres = [g[0] for g in db.get_all_genres()]
+        msg = bot.send_message(message.chat.id, "Qaysi genre o‘chiriladi?", reply_markup=make_inline_buttons(genres))
+        bot.register_next_step_handler(msg, process_remove_genre(message))
+
+def process_add_genre(message: Message):
+    db.add_genre(message.text)
+    bot.send_message(message.chat.id, "Janr muvaffaqiyatli qo‘shildi!", reply_markup=admin_panel())
+
+def process_update_genre_old(message: Message):
+    old_name = message.text
+    msg = bot.send_message(message.chat.id, "Yangi nomni kiriting:")
+    bot.register_next_step_handler(msg, process_update_genre_new, old_name)
+
+def process_update_genre_new(message: Message, old_name):
+    db.update_genre(old_name, message.text)
+    bot.send_message(message.chat.id, "Janr muvaffaqiyatli yangilandi!", reply_markup=admin_panel())
+
+def process_remove_genre(message: Message):
+    db.remove_genre(message.text)
+    bot.send_message(message.chat.id, "Janr muvaffaqiyatli o‘chirildi!", reply_markup=admin_panel())
+
+@bot.message_handler(func=lambda message: message.text in BOOK_BUTTONS)
+def handle_book_actions(message: Message):
     if message.text == "Add book":
-     msg = bot.send_message(chat_id, "Kitob nomini kiriting: ")
-     db.add_book(msg)
-     Added_books.append(db.add_book(msg))
-    if message.text == "Update book":
-        msg = bot.send_message(chat_id, "Qaysi genre nomini o'zgartirmoqchisiz: ", reply_markup=make_inline_buttons(Added_books))
-        db.update_book(genre_id, msg)
+        msg = bot.send_message(message.chat.id, "Kitob nomini kiriting:")
+        bot.register_next_step_handler(msg, process_add_book(message))
+
+    elif message.text == "Update book":
+        books = [b[0] for b in db.get_all_books()]
+        msg = bot.send_message(message.chat.id, "Qaysi kitob nomini o‘zgartirmoqchisiz:", reply_markup=make_inline_buttons(books))
+        bot.register_next_step_handler(msg, process_update_book_old(message))
+
     elif message.text == "Remove book":
-        msg = bot.send_message(chat_id, "Siz qaysi kitobni o'chirib yubormoqchisiz: ", reply_markup=make_inline_buttons(Added_books))
-        db.remove_book(msg)
-# -------------------------------------------------------------------->
+        books = [b[0] for b in db.get_all_books()]
+        msg = bot.send_message(message.chat.id, "Qaysi kitob o‘chiriladi?", reply_markup=make_inline_buttons(books))
+        bot.register_next_step_handler(msg, process_remove_book(message))
+
+def process_add_book(message: Message):
+    db.add_book(message.text)
+    bot.send_message(message.chat.id, "Kitob muvaffaqiyatli qo‘shildi!", reply_markup=admin_panel())
+
+def process_update_book_old(message: Message):
+    old_title = message.text
+    msg = bot.send_message(message.chat.id, "Yangi kitob nomini kiriting:")
+    bot.register_next_step_handler(msg, process_update_book_new, old_title)
+
+def process_update_book_new(message: Message, old_title):
+    db.update_book(old_title, message.text)
+    bot.send_message(message.chat.id, "Kitob muvaffaqiyatli yangilandi!", reply_markup=admin_panel())
+
+def process_remove_book(message: Message):
+    db.remove_book(message.text)
+    bot.send_message(message.chat.id, "Kitob muvaffaqiyatli o‘chirildi!", reply_markup=admin_panel())
+
 @bot.message_handler(func=lambda message: message.text == "Back")
-def reaction_to_back(message:Message):
-    chat_id = message.chat.id
-    bot.send_message(chat_id, f"Siz quyidagi sahifadasiz:",  reply_markup=main_default())
-# -------------------------------------------------------------------->
-# Mavjud janrlar ga oid
+def reaction_to_back(message: Message):
+    bot.send_message(message.chat.id, "Siz asosiy sahifadasiz:", reply_markup=main_default())
+
 @bot.message_handler(func=lambda message: message.text == "Mavjud janrlar")
-def reaction_to_mavjud_janrlar(message: Message):
-    chat_id = message.migrate_to_chat_id
-    bot.send_message(chat_id, "Sizning so'rovingizga ko'ra: ", reply_markup=make_inline_buttons(db.get_all_books()))
+def show_all_genres(message: Message):
+    genres = [g[0] for g in db.get_all_genres()]
+    bot.send_message(message.chat.id, "Mavjud janrlar:", reply_markup=make_inline_buttons(genres))
+
+@bot.message_handler(func=lambda message: message.text == "Mavjud kitoblar")
+def show_all_books(message: Message):
+    books = [b[0] for b in db.get_all_books()]
+    bot.send_message(message.chat.id, "Mavjud kitoblar:", reply_markup=make_inline_buttons(books))
+# -------------------------------------------------------------------->
